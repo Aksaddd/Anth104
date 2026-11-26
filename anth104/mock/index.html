@@ -115,13 +115,17 @@
   // Practice questions were written from the professor's material: say which
   const basedOn = src => { src = String(src); if (!/^Practice/i.test(src)) return ""; return /study guide/i.test(src) ? "the professor's study guide" : /lecture slides/i.test(src) ? "the lecture slides" : /worksheet/i.test(src) ? "the professor's worksheet" : "class material" };
   const basedBadge = src => basedOn(src) ? `<span class="based" title="Written for this site from ${basedOn(src)}">✎ Based on ${basedOn(src)}</span>` : "";
-  const whyNot = t => { const d = window.GLOSS && window.GLOSS.look(t); return d ? `<span class="whynot"><b>Why not “${esc(String(t).replace(/<[^>]*>/g, ""))}”?</b> ${esc(d)}</span>` : "" };
+  const whyNot = t => { const d = window.GLOSS && window.GLOSS.look(t); return d ? `<span class="whynot"><b>Why not “${rich(t)}”?</b> ${esc(d)}</span>` : "" };
   const BANK = window.MOCK_BANK, SIZES = [50, 100], PASS = 90, SIZE_KEY = "a104-mock-size"; const SYN_SHARE = 0.25;   // share of each exam drawn from the assigned readings
   let N = 50; try { const v = +localStorage.getItem(SIZE_KEY); if (SIZES.includes(v)) N = v } catch (e) { }
   const KEY = "a104-mock-v1", HIST = "a104-mock-history-v1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const rich = s => esc(s).replace(/&lt;(\/?(?:i|b|em|strong|sub|sup))&gt;/g, "<$1>");   // questions may carry italics and the like
+  // Bank text (question, options, explanation) may carry a few inline tags: italics, sub- and superscripts.
+  // Escape everything, then let only those back in, bare and balanced, so a stray tag cannot run on into the
+  // rest of the card. Text without them comes out exactly as esc() gives it.
+  const RICH = /&lt;(\/?)(i|b|em|strong|sub|sup)&gt;/g;
+  const rich = s => { const open = []; const h = esc(s).replace(RICH, (m, end, tag) => !end ? (open.push(tag), `<${tag}>`) : open[open.length - 1] === tag ? (open.pop(), `</${tag}>`) : m); return h + open.reverse().map(t => `</${t}>`).join("") };
   const shuffle = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.random() * (k + 1) | 0; [a[k], a[j]] = [a[j], a[k]] } return a };
   const byId = Object.fromEntries(BANK.map(q => [q.id, q]));
   const mmss = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0") };
@@ -218,7 +222,7 @@
     $("qcard").innerHTML = `<div class="meta"><span class="meta-l">${basedBadge(q.src)}${isProf(q.src) ? `<span class="prof" title="This question comes straight from the professor's course materials">★ From the professor</span>` : ""}<span class="origin">Source: ${esc(q.src)}</span><span>${esc(q.subject)}</span></span><span>${E.pos + 1} / ${E.items.length}</span></div>
       <p class="q">${rich(q.q)}</p>
       ${q.img ? `<figure class="fig"><button type="button" class="zoom" data-src="${q.img[0]}" aria-label="Enlarge image"><img src="${q.img[0]}" alt="${esc(q.img[1])}"></button><figcaption>Tap to zoom</figcaption></figure>` : ""}
-      <div class="opts">${it.opts.map((t, j) => `<button class="opt${a === j ? " sel" : ""}" data-j="${j}" aria-pressed="${a === j}"><span class="bub">${"ABCDE"[j]}</span><span>${esc(t)}</span></button>`).join("")}</div>
+      <div class="opts">${it.opts.map((t, j) => `<button class="opt${a === j ? " sel" : ""}" data-j="${j}" aria-pressed="${a === j}"><span class="bub">${"ABCDE"[j]}</span><span>${rich(t)}</span></button>`).join("")}</div>
       <div class="nav">
         <button class="btn ghost" id="prev"${E.pos ? "" : " disabled"}><span>← Previous</span></button>
         <button class="chip flagbtn" id="flagBtn" aria-pressed="${E.flag[E.pos]}">${E.flag[E.pos] ? "⚑ Flagged" : "⚑ Flag for review"}</button>
@@ -282,8 +286,8 @@
             <div class="meta"><span class="meta-l">${basedBadge(r.q.src)}${isProf(r.q.src) ? `<span class="prof" title="This question comes straight from the professor's course materials">★ From the professor</span>` : ""}<span class="origin">Source: ${esc(r.q.src)}</span><span>${esc(r.q.subject)}</span></span><span>Q${r.k + 1}</span></div>
             <p class="q">${rich(r.q.q)}</p>
             ${r.q.img ? `<figure class="fig"><img src="${r.q.img[0]}" alt="${esc(r.q.img[1])}"></figure>` : ""}
-            <div class="mini-opts">${r.it.opts.map((t, j) => `<div class="${t === r.q.ok ? "r" : j === r.a ? "w" : ""}">${"ABCDE"[j]}. ${esc(t)}${t === r.q.ok ? " ✓" : j === r.a ? " (your answer)" : ""}</div>`).join("")}${r.a === null ? `<div class="w">Not answered</div>` : ""}</div>
-            ${r.q.ex || (!r.ok && r.a !== null) ? `<div class="explain ${r.ok ? "good" : "bad"}">${r.q.ex ? `<span class="exwhy"><b>Why:</b> ${esc(r.q.ex)}</span>` : ""}${!r.ok && r.a !== null ? whyNot(r.it.opts[r.a]) : ""}</div>` : ""}
+            <div class="mini-opts">${r.it.opts.map((t, j) => `<div class="${t === r.q.ok ? "r" : j === r.a ? "w" : ""}">${"ABCDE"[j]}. ${rich(t)}${t === r.q.ok ? " ✓" : j === r.a ? " (your answer)" : ""}</div>`).join("")}${r.a === null ? `<div class="w">Not answered</div>` : ""}</div>
+            ${r.q.ex || (!r.ok && r.a !== null) ? `<div class="explain ${r.ok ? "good" : "bad"}">${r.q.ex ? `<span class="exwhy"><b>Why:</b> ${rich(r.q.ex)}</span>` : ""}${!r.ok && r.a !== null ? whyNot(r.it.opts[r.a]) : ""}</div>` : ""}
           </article>`).join("") : `<p class="hint">Nothing here.</p>`}</div>
       </section>`;
     $("again").onclick = newExam;
